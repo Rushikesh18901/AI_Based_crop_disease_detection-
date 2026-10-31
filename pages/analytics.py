@@ -10,14 +10,17 @@ st.set_page_config(
 st.markdown(
     """
 <style>
+    /* ============================================================
+       ANALYTICS PAGE — Jonquil / Arylide / Vanilla / Olive / Dark Moss Green
+       ============================================================ */
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
     html, body,
     [data-testid="stAppViewContainer"],
     [data-testid="stAppViewBlockContainer"] {
-        background: linear-gradient(135deg, #e0f2fe, #f0f9ff) !important;
+        background: #F5EAB9 !important;
         font-family: 'Outfit', sans-serif !important;
-        color: #0f172a !important;
+        color: #254E06 !important;
     }
 
     [data-testid="stHeader"] {
@@ -25,8 +28,8 @@ st.markdown(
     }
 
     section[data-testid="stSidebar"] {
-        background: #dbeafe !important;
-        border-right: 1px solid rgba(59, 130, 246, 0.15) !important;
+        background: #254E06 !important;
+        border-right: 1px solid rgba(37, 78, 6, 0.25) !important;
     }
 
     .main-header {
@@ -35,7 +38,7 @@ st.markdown(
         text-align: center;
         padding: 1rem 0;
         margin-bottom: 2rem;
-        background: linear-gradient(135deg, #2563eb, #0ea5e9);
+        background: linear-gradient(135deg, #254E06, #7E8407);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
@@ -44,10 +47,10 @@ st.markdown(
     .section-title {
         font-size: 1.15rem !important;
         font-weight: 600 !important;
-        color: #1e3a8a !important;
+        color: #254E06 !important;
         padding: 0.6rem 1rem;
-        border-left: 4px solid #3b82f6;
-        background: linear-gradient(90deg, rgba(59,130,246,0.12) 0%, transparent 100%);
+        border-left: 4px solid #EAC800;
+        background: linear-gradient(90deg, rgba(234,200,0,0.15) 0%, transparent 100%);
         margin-top: 1.5rem;
         margin-bottom: 1rem;
         border-radius: 6px;
@@ -55,40 +58,40 @@ st.markdown(
     }
 
     .metric-card {
-        background: rgba(255, 255, 255, 0.75);
+        background: rgba(245, 234, 185, 0.85);
         backdrop-filter: blur(10px);
-        border: 1px solid rgba(59, 130, 246, 0.15);
+        border: 1px solid rgba(126, 132, 7, 0.2);
         border-radius: 18px;
         padding: 1.5rem;
         text-align: center;
         transition: all 0.3s ease;
-        box-shadow: 0 6px 15px rgba(59, 130, 246, 0.08);
+        box-shadow: 0 6px 15px rgba(37, 78, 6, 0.08);
     }
 
     .metric-card:hover {
         transform: translateY(-4px);
-        background: rgba(255,255,255,0.95);
-        box-shadow: 0 12px 20px rgba(59, 130, 246, 0.15);
+        background: rgba(245, 234, 185, 0.98);
+        box-shadow: 0 12px 20px rgba(37, 78, 6, 0.14);
     }
 
     .info-card {
-        background: rgba(255,255,255,0.8);
+        background: rgba(245, 234, 185, 0.85);
         backdrop-filter: blur(10px);
         border-radius: 16px;
         padding: 1.5rem;
-        border-left: 4px solid #3b82f6;
-        border: 1px solid rgba(59,130,246,0.1);
-        box-shadow: 0 4px 10px rgba(59,130,246,0.08);
+        border-left: 4px solid #EAC800;
+        border: 1px solid rgba(126, 132, 7, 0.18);
+        box-shadow: 0 4px 10px rgba(37, 78, 6, 0.07);
     }
 
     .success-card {
-        background: rgba(255,255,255,0.8);
+        background: rgba(245, 234, 185, 0.85);
         backdrop-filter: blur(10px);
         border-radius: 16px;
         padding: 1.5rem;
-        border-left: 4px solid #0ea5e9;
-        border: 1px solid rgba(14,165,233,0.1);
-        box-shadow: 0 4px 10px rgba(14,165,233,0.08);
+        border-left: 4px solid #7E8407;
+        border: 1px solid rgba(126, 132, 7, 0.18);
+        box-shadow: 0 4px 10px rgba(37, 78, 6, 0.07);
     }
 
     .block-container {
@@ -97,8 +100,8 @@ st.markdown(
     }
 
     .stButton > button {
-        background: linear-gradient(135deg, #3b82f6, #0ea5e9) !important;
-        color: white !important;
+        background: linear-gradient(135deg, #EAC800, #EAD465) !important;
+        color: #254E06 !important;
         border: none !important;
         border-radius: 12px !important;
         padding: 0.7rem 2rem !important;
@@ -106,16 +109,16 @@ st.markdown(
         font-size: 0.95rem !important;
         width: 100% !important;
         transition: all 0.3s ease !important;
-        box-shadow: 0 4px 12px rgba(59,130,246,0.25);
+        box-shadow: 0 4px 12px rgba(234, 200, 0, 0.3);
     }
 
     .stButton > button:hover {
         transform: translateY(-2px) !important;
-        box-shadow: 0 8px 20px rgba(59,130,246,0.35);
+        box-shadow: 0 8px 20px rgba(234, 200, 0, 0.4) !important;
     }
 
     label, .stSelectbox label {
-        color: #1e3a8a !important;
+        color: #7E8407 !important;
         font-size: 0.75rem !important;
         font-weight: 600 !important;
         text-transform: uppercase !important;
@@ -123,20 +126,20 @@ st.markdown(
     }
 
     div[data-testid="stSelectbox"] > div > div {
-        background: rgba(255,255,255,0.8) !important;
-        border: 1px solid rgba(59,130,246,0.15) !important;
-        color: #0f172a !important;
+        background: rgba(245, 234, 185, 0.85) !important;
+        border: 1px solid rgba(126, 132, 7, 0.25) !important;
+        color: #254E06 !important;
         border-radius: 12px !important;
         transition: all 0.3s ease !important;
     }
 
     div[data-testid="stSelectbox"] > div > div:hover {
-        border-color: #3b82f6 !important;
-        background: white !important;
+        border-color: #EAC800 !important;
+        background: rgba(245, 234, 185, 1.0) !important;
     }
 
     .stDataFrame {
-        background: rgba(255,255,255,0.7) !important;
+        background: rgba(245, 234, 185, 0.75) !important;
         border-radius: 12px !important;
     }
 
@@ -149,10 +152,10 @@ with st.sidebar:
     st.markdown(
         """
     <div style='text-align: center; padding: 1.5rem 1rem;'>
-        <div style='font-size:1.4rem; font-weight:700; color:#2563eb;'>
+        <div style='font-size:1.4rem; font-weight:700; color:#F5EAB9;'>
             Crop Disease Detector
         </div>
-        <div style='color: #64748b; font-size:0.8rem; letter-spacing:2px;
+        <div style='color: #EAD465; font-size:0.8rem; letter-spacing:2px;
                     text-transform:uppercase; margin-top:0.3rem;'>
             Analytics Panel
         </div>
@@ -164,7 +167,7 @@ with st.sidebar:
     language = st.selectbox("Language", ["English", "Hindi", "Marathi"])
 
     st.markdown(
-        "<hr style='border-top: 1px solid rgba(59,130,246,0.15);'>",
+        "<hr style='border-top: 1px solid rgba(234,200,0,0.2);'>",
         unsafe_allow_html=True,
     )
 
@@ -200,12 +203,12 @@ try:
         st.markdown(
             f"""
         <div class='metric-card'>
-            <p style='color:#64748b;font-size:0.75rem;
+            <p style='color:#7E8407;font-size:0.75rem;
                       text-transform:uppercase;letter-spacing:1px;'>
                 Total Scans
             </p>
             <p style='font-size:2.2rem;font-weight:bold;
-                      color:#2563eb;'>
+                      color:#254E06;'>
                 {total_records}
             </p>
         </div>
@@ -217,12 +220,12 @@ try:
         st.markdown(
             f"""
         <div class='metric-card'>
-            <p style='color:#64748b;font-size:0.75rem;
+            <p style='color:#7E8407;font-size:0.75rem;
                       text-transform:uppercase;letter-spacing:1px;'>
                 Healthy Plants
             </p>
             <p style='font-size:2.2rem;font-weight:bold;
-                      color:#10b981;'>
+                      color:#7E8407;'>
                 {healthy_count}
             </p>
         </div>
@@ -234,12 +237,12 @@ try:
         st.markdown(
             f"""
         <div class='metric-card'>
-            <p style='color:#64748b;font-size:0.75rem;
+            <p style='color:#7E8407;font-size:0.75rem;
                       text-transform:uppercase;letter-spacing:1px;'>
                 Diseased
             </p>
             <p style='font-size:2.2rem;font-weight:bold;
-                      color:#ef4444;'>
+                      color:#c0392b;'>
                 {diseased_count}
             </p>
         </div>
@@ -257,12 +260,12 @@ try:
         st.markdown(
             f"""
         <div class='metric-card'>
-            <p style='color:#64748b;font-size:0.75rem;
+            <p style='color:#7E8407;font-size:0.75rem;
                       text-transform:uppercase;letter-spacing:1px;'>
                 Health Rate
             </p>
             <p style='font-size:2.2rem;font-weight:bold;
-                      color:#0ea5e9;'>
+                      color:#EAC800;'>
                 {health_rate:.1f}%
             </p>
         </div>
@@ -271,7 +274,7 @@ try:
         )
 
     st.markdown(
-        "<hr style='border-top: 1px solid rgba(59,130,246,0.1); margin: 2rem 0;'>",
+        "<hr style='border-top: 1px solid rgba(126,132,7,0.15); margin: 2rem 0;'>",
         unsafe_allow_html=True,
     )
 
@@ -298,7 +301,7 @@ try:
             st.bar_chart(plant_counts)
 
     st.markdown(
-        "<hr style='border-top: 1px solid rgba(59,130,246,0.1); margin: 2rem 0;'>",
+        "<hr style='border-top: 1px solid rgba(126,132,7,0.15); margin: 2rem 0;'>",
         unsafe_allow_html=True,
     )
 
@@ -336,7 +339,7 @@ try:
             st.bar_chart(conf_counts)
 
     st.markdown(
-        "<hr style='border-top: 1px solid rgba(59,130,246,0.1); margin: 2rem 0;'>",
+        "<hr style='border-top: 1px solid rgba(126,132,7,0.15); margin: 2rem 0;'>",
         unsafe_allow_html=True,
     )
 
@@ -352,7 +355,7 @@ try:
     )
 
     st.markdown(
-        "<hr style='border-top: 1px solid rgba(59,130,246,0.1); margin: 2rem 0;'>",
+        "<hr style='border-top: 1px solid rgba(126,132,7,0.15); margin: 2rem 0;'>",
         unsafe_allow_html=True,
     )
 
@@ -374,12 +377,12 @@ try:
             st.markdown(
                 f"""
             <div class='metric-card'>
-                <p style='color:#64748b;font-size:0.75rem;
+                <p style='color:#7E8407;font-size:0.75rem;
                           text-transform:uppercase;'>
                     Avg Confidence
                 </p>
                 <p style='font-size:1.8rem;font-weight:bold;
-                          color:#2563eb;'>
+                          color:#254E06;'>
                     {(numeric_conf.mean() * 100) if not numeric_conf.empty else 0:.1f}%
                 </p>
             </div>
@@ -391,12 +394,12 @@ try:
             st.markdown(
                 f"""
             <div class='metric-card'>
-                <p style='color:#64748b;font-size:0.75rem;
+                <p style='color:#7E8407;font-size:0.75rem;
                           text-transform:uppercase;'>
                     Min Confidence
                 </p>
                 <p style='font-size:1.8rem;font-weight:bold;
-                          color:#ef4444;'>
+                          color:#c0392b;'>
                     {(numeric_conf.min() * 100) if not numeric_conf.empty else 0:.1f}%
                 </p>
             </div>
@@ -408,12 +411,12 @@ try:
             st.markdown(
                 f"""
             <div class='metric-card'>
-                <p style='color:#64748b;font-size:0.75rem;
+                <p style='color:#7E8407;font-size:0.75rem;
                           text-transform:uppercase;'>
                     Max Confidence
                 </p>
                 <p style='font-size:1.8rem;font-weight:bold;
-                          color:#10b981;'>
+                          color:#7E8407;'>
                     {(numeric_conf.max() * 100) if not numeric_conf.empty else 0:.1f}%
                 </p>
             </div>
@@ -425,12 +428,12 @@ try:
             st.markdown(
                 f"""
             <div class='metric-card'>
-                <p style='color:#64748b;font-size:0.75rem;
+                <p style='color:#7E8407;font-size:0.75rem;
                           text-transform:uppercase;'>
                     Std Deviation
                 </p>
                 <p style='font-size:1.8rem;font-weight:bold;
-                          color:#f59e0b;'>
+                          color:#EAC800;'>
                     {(numeric_conf.std() * 100) if (not numeric_conf.empty and len(numeric_conf) > 1) else 0:.1f}%
                 </p>
             </div>
@@ -443,8 +446,8 @@ except Exception as e:
     st.markdown(
         """
     <div class='info-card'>
-        <h3 style='color:#2563eb;'>No analytics data yet</h3>
-        <p style='color:#64748b;'>
+        <h3 style='color:#254E06;'>No analytics data yet</h3>
+        <p style='color:#7E8407;'>
             Upload crop leaf images on the main page to start analytics tracking.
         </p>
     </div>
@@ -453,15 +456,15 @@ except Exception as e:
     )
 
     st.markdown(
-        "<hr style='border-top: 1px solid rgba(59,130,246,0.1); margin: 2rem 0;'>",
+        "<hr style='border-top: 1px solid rgba(126,132,7,0.15); margin: 2rem 0;'>",
         unsafe_allow_html=True,
     )
 
     st.markdown(
         """
     <div class='success-card'>
-        <h3 style='color:#0f172a;'>What's Tracked</h3>
-        <ul style='color:#475569;'>
+        <h3 style='color:#254E06;'>What's Tracked</h3>
+        <ul style='color:#7E8407;'>
             <li>Total number of plant scans</li>
             <li>Disease distribution</li>
             <li>Plant type analytics</li>
