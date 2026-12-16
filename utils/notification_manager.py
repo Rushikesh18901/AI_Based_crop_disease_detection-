@@ -1,8 +1,7 @@
 # ============================================================
 # Notification Manager — Persistent Spray Schedule Reminders
 # ============================================================
-# Reads saved reminders from database/spray_schedule.csv and
-# returns the most relevant pending reminder for display.
+# Reads saved reminders from database/spray_schedule.csv.
 #
 # Storage contract (spray_schedule.csv):
 #   Date        – creation date  YYYY-MM-DD
@@ -18,8 +17,6 @@ import pandas as pd
 from datetime import datetime, date
 
 SCHEDULE_PATH = "database/spray_schedule.csv"
-
-# Date format used in the Next_Spray column
 SPRAY_DATE_FMT = "%d-%m-%Y"
 
 
@@ -44,17 +41,14 @@ def _load_schedule() -> pd.DataFrame:
     """
     if not os.path.exists(SCHEDULE_PATH):
         return pd.DataFrame()
-
     try:
         df = pd.read_csv(SCHEDULE_PATH, dtype=str)
     except Exception:
         return pd.DataFrame()
 
-    required = {"Next_Spray"}
-    if not required.issubset(set(df.columns)):
+    if "Next_Spray" not in df.columns:
         return pd.DataFrame()
 
-    # Drop rows with missing spray dates
     df = df.dropna(subset=["Next_Spray"])
     df = df[df["Next_Spray"].str.strip() != ""]
     return df
@@ -62,81 +56,116 @@ def _load_schedule() -> pd.DataFrame:
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-def get_pending_reminder() -> dict | None:
+def get_all_reminders() -> dict:
     """
-    Scan spray_schedule.csv and return the most relevant pending reminder.
+    Load ALL saved spray reminders and categorise them.
 
-    Selection priority:
-      1. Overdue reminders  → most recently scheduled (smallest absolute overdue days)
-      2. Due-today reminders → any record whose Next_Spray == today
-      3. Upcoming reminders → nearest future date
+    Returns a dict:
+        overdue   – list of reminder dicts, sorted most-overdue first
+        today     – list of reminder dicts (spray date == today)
+        upcoming  – list of reminder dicts, sorted nearest first
+        total     – int  total active reminder count
+        overdue_count  – int
+        today_count    – int
+        upcoming_count – int
 
-    Returns a dict with keys:
-        spray_date   – datetime.date
-        plant        – str  (or "" if not available)
-        disease      – str  (or "" if not available)
-        days_diff    – int  (negative = overdue, 0 = today, positive = upcoming)
-        status       – "overdue" | "today" | "upcoming"
-        total_count  – int  (total number of pending records in the CSV)
-        overdue_count – int (number of overdue records)
+    Each reminder dict contains:
+        spray_date  – datetime.date
+        plant       – str
+        disease     – str
+        days_diff   – int  (negative=overdue, 0=today, positive=upcoming)
+        status      – "overdue" | "today" | "upcoming"
 
-    Returns None if there are no saved reminders or no valid dates.
+    Duplicate rows in the CSV are deduplicated by (Plant, Disease, Next_Spray).
     """
     df = _load_schedule()
     if df.empty:
-        return None
+        return _empty_result()
 
     today = date.today()
-    records = []
 
+    # ── Deduplicate by (Plant, Disease, Next_Spray) ───────────────────────────
+    dedup_cols = [c for c in ["Plant", "Disease", "Next_Spray"] if c in df.columns]
+    if dedup_cols:
+        df = df.drop_duplicates(subset=dedup_cols)
+
+    records = []
     for _, row in df.iterrows():
-        spray_dt = _parse_spray_date(row.get("Next_Spray", ""))
+        spray_dt = _parse_spray_date(str(row.get("Next_Spray", "")))
         if spray_dt is None:
             continue
         diff = (spray_dt - today).days
+        if diff < 0:
+            status = "overdue"
+        elif diff == 0:
+            status = "today"
+        else:
+            status = "upcoming"
+
         records.append({
             "spray_date": spray_dt,
             "plant":      str(row.get("Plant",   "")).strip(),
             "disease":    str(row.get("Disease", "")).strip(),
             "days_diff":  diff,
+            "status":     status,
         })
 
     if not records:
+        return _empty_result()
+
+    overdue  = sorted([r for r in records if r["status"] == "overdue"],
+                      key=lambda r: r["days_diff"])           # most overdue first
+    today_l  = [r for r in records if r["status"] == "today"]
+    upcoming = sorted([r for r in records if r["status"] == "upcoming"],
+                      key=lambda r: r["days_diff"])           # nearest first
+
+    total = len(overdue) + len(today_l) + len(upcoming)
+
+    return {
+        "overdue":        overdue,
+        "today":          today_l,
+        "upcoming":       upcoming,
+        "total":          total,
+        "overdue_count":  len(overdue),
+        "today_count":    len(today_l),
+        "upcoming_count": len(upcoming),
+    }
+
+
+def get_pending_reminder() -> dict | None:
+    """
+    Backward-compatible function — returns the single most relevant reminder
+    (used by the toast notification).
+
+    Priority: today > least-overdue > nearest upcoming.
+    Returns None when no reminders exist.
+    """
+    result = get_all_reminders()
+    if result["total"] == 0:
         return None
 
-    total_count   = len(records)
-    overdue_count = sum(1 for r in records if r["days_diff"] < 0)
-
-    # ── Choose the most relevant record ──────────────────────────────────────
-    # Priority: overdue (least negative diff) > today > soonest upcoming
-    overdue   = [r for r in records if r["days_diff"] < 0]
-    today_due = [r for r in records if r["days_diff"] == 0]
-    upcoming  = [r for r in records if r["days_diff"] > 0]
-
-    if today_due:
-        chosen = today_due[0]
-    elif overdue:
-        # Show the least-overdue record (closest to today in the past)
-        chosen = max(overdue, key=lambda r: r["days_diff"])
-    elif upcoming:
-        chosen = min(upcoming, key=lambda r: r["days_diff"])
+    if result["today"]:
+        chosen = result["today"][0]
+    elif result["overdue"]:
+        # least-overdue = last in the list (sorted most-overdue first)
+        chosen = result["overdue"][-1]
     else:
-        return None
-
-    diff = chosen["days_diff"]
-    if diff < 0:
-        status = "overdue"
-    elif diff == 0:
-        status = "today"
-    else:
-        status = "upcoming"
+        chosen = result["upcoming"][0]
 
     return {
         "spray_date":    chosen["spray_date"],
         "plant":         chosen["plant"],
         "disease":       chosen["disease"],
-        "days_diff":     diff,
-        "status":        status,
-        "total_count":   total_count,
-        "overdue_count": overdue_count,
+        "days_diff":     chosen["days_diff"],
+        "status":        chosen["status"],
+        "total_count":   result["total"],
+        "overdue_count": result["overdue_count"],
+    }
+
+
+def _empty_result() -> dict:
+    return {
+        "overdue": [], "today": [], "upcoming": [],
+        "total": 0, "overdue_count": 0,
+        "today_count": 0, "upcoming_count": 0,
     }
