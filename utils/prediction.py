@@ -133,3 +133,50 @@ def predict_disease(image):
         return "Uncertain - Upload clearer image", confidence
 
     return disease, confidence
+
+
+# ==============================
+# FULL-PROBABILITY PREDICTION (NEW)
+# Returns the same (disease, confidence) pair as predict_disease()
+# PLUS the complete softmax probability array for uncertainty analysis.
+# The existing predict_disease() function is NOT changed.
+# ==============================
+def predict_disease_full(image):
+    """
+    Extended prediction function that also returns the full softmax
+    probability distribution across all classes.
+
+    Returns:
+        disease    (str)           – same as predict_disease()
+        confidence (float)         – same as predict_disease()
+        probs      (np.ndarray)    – full 1-D softmax probability array,
+                                     or None on error
+    """
+    # 1️⃣ Image quality check
+    valid, msg = is_image_valid(image)
+    if not valid:
+        return msg, 0.0, None
+
+    # 2️⃣ Preprocess
+    try:
+        img = preprocess_image(image)
+    except Exception as e:
+        return f"Error preprocessing image: {str(e)}", 0.0, None
+
+    # 3️⃣ Prediction
+    try:
+        prediction = model.predict(img, verbose=0)
+        probs = prediction[0]           # shape: (num_classes,)
+    except Exception as e:
+        return f"Error during prediction: {str(e)}", 0.0, None
+
+    class_index = int(np.argmax(probs))
+    confidence = float(probs[class_index])
+
+    disease = class_names[class_index]
+
+    # 4️⃣ Confidence check (same logic as predict_disease)
+    if confidence < 0.75:
+        return "Uncertain - Upload clearer image", confidence, probs
+
+    return disease, confidence, probs

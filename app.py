@@ -4,7 +4,8 @@ from PIL import Image
 import pandas as pd
 from datetime import datetime
 
-from utils.prediction import predict_disease
+from utils.prediction import predict_disease, predict_disease_full
+from utils.uncertainty_analysis import analyse_prediction
 from utils.recommendation_engine import get_recommendation
 from utils.dosage_calculator import calculate_dosage
 from utils.safety_alert import pesticide_safety
@@ -16,6 +17,7 @@ from utils.fertilizer_engine import get_fertilizer
 from utils.schedule_manager import save_schedule
 from utils.translator import translate_text
 from utils.weather_service import get_weather, spray_advice
+from utils.notification_manager import get_pending_reminder, get_all_reminders
 
 st.set_page_config(
     page_title="Crop Disease Detection System",
@@ -26,21 +28,44 @@ st.set_page_config(
 st.markdown(
     """
 <style>
+/* ============================================================
+   COLOUR PALETTE — Wheat & Sage Green
+   Light Blue Grey  #D9E2ED   main page background
+   Muted Sage Green #6D7E69   sidebar, primary elements
+   Pale Cream       #F4EBCA   cards, content containers
+   Warm Wheat       #E4C98F   buttons, borders, highlights
+   Soft Sage        #9DAA79   secondary accents
+   Dark text        #2D3B2D   headings and strong text
+   Danger red       #8B2E2E   disease / warning only
+   ============================================================ */
+
+/* ── Hide Streamlit toolbar Deploy button and its badge ── */
+[data-testid="stToolbarActions"] button[kind="header"],
+[data-testid="stToolbarActions"] [data-testid="stActionButtonIcon"],
+button[data-testid="baseButton-header"],
+[data-testid="stDeployButton"],
+.stDeployButton,
+[data-testid="stToolbarActions"] .st-emotion-cache-czk5ss,
+[data-testid="stToolbarActions"] .eyeqlp52,
+[data-testid="stToolbarActions"] .e1vs0wn31 { display: none !important; }
+[data-testid="stToolbarActions"] [aria-label="Deploy"],
+[data-testid="stToolbarActions"] button[title="Deploy"] { display: none !important; }
+
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
 html, body,
 [data-testid="stAppViewContainer"],
 [data-testid="stAppViewBlockContainer"] {
-    background-color: #e8f4fb !important;
+    background-color: #D9E2ED !important;
     font-family: 'Outfit', sans-serif !important;
-    color: #0f2d45 !important;
+    color: #2D3B2D !important;
 }
 [data-testid="stHeader"] {
     background: transparent !important;
 }
 section[data-testid="stSidebar"] {
-    background: #c8e6f5 !important;
-    border-right: 1px solid rgba(30, 100, 160, 0.12) !important;
+    background: #6D7E69 !important;
+    border-right: 1px solid rgba(45, 59, 45, 0.2) !important;
 }
 .block-container {
     max-width: 720px !important;
@@ -51,7 +76,6 @@ section[data-testid="stSidebar"] {
     from { opacity: 0; transform: translateY(-20px); }
     to { opacity: 1; transform: translateY(0); }
 }
-
 @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(20px); }
     to { opacity: 1; transform: translateY(0); }
@@ -68,14 +92,14 @@ section[data-testid="stSidebar"] {
     font-weight: 700;
     letter-spacing: -0.5px;
     margin: 0 0 0.5rem;
-    background: linear-gradient(135deg, #0077b6, #00b4d8);
+    background: linear-gradient(135deg, #2D3B2D, #6D7E69);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
 }
 .app-sub {
     font-size: 0.8rem;
-    color: #4a7fa5;
+    color: #9B7730;
     letter-spacing: 4px;
     text-transform: uppercase;
     font-weight: 500;
@@ -87,46 +111,46 @@ section[data-testid="stSidebar"] {
     font-weight: 600;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: #0f2d45;
+    color: #2D3B2D;
     margin: 2.5rem 0 1rem;
     display: flex;
     align-items: center;
     gap: 12px;
 }
-.sec-label::before { 
-    content: ''; 
-    width: 24px; 
+.sec-label::before {
+    content: '';
+    width: 24px;
     height: 3px;
     border-radius: 2px;
-    background: linear-gradient(90deg, #0077b6, transparent); 
+    background: linear-gradient(90deg, #E4C98F, transparent);
     transition: width 0.3s ease;
 }
 .sec-label:hover::before { width: 40px; }
 
 /* CARDS */
 .gcard {
-    background: rgba(255, 255, 255, 0.75);
+    background: rgba(244, 235, 202, 0.88);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(0, 119, 182, 0.12);
+    border: 1px solid rgba(228, 201, 143, 0.35);
     border-radius: 20px;
     padding: 1.5rem;
     margin-bottom: 1rem;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 4px 16px -2px rgba(0, 100, 160, 0.08), 0 2px 6px -1px rgba(0, 100, 160, 0.04);
+    box-shadow: 0 4px 16px -2px rgba(45, 59, 45, 0.08), 0 2px 6px -1px rgba(45, 59, 45, 0.04);
     animation: fadeInUp 0.6s ease-out forwards;
 }
 .gcard:hover {
     transform: translateY(-4px) scale(1.01);
-    box-shadow: 0 20px 30px -8px rgba(0, 100, 160, 0.14), 0 8px 12px -4px rgba(0, 100, 160, 0.08);
-    border-color: rgba(0, 119, 182, 0.25);
+    box-shadow: 0 20px 30px -8px rgba(45, 59, 45, 0.14), 0 8px 12px -4px rgba(45, 59, 45, 0.08);
+    border-color: rgba(228, 201, 143, 0.6);
 }
-.gcard-green  { border-left: 4px solid #0096c7; }
-.gcard-red    { border-left: 4px solid #e63946; }
-.gcard-amber  { border-left: 4px solid #f4a261; }
-.gcard-violet { border-left: 4px solid #4361ee; }
-.gcard-cyan   { border-left: 4px solid #00b4d8; }
-.gcard-blue   { border-left: 4px solid #0077b6; }
+.gcard-green  { border-left: 4px solid #6D7E69; }
+.gcard-red    { border-left: 4px solid #8B2E2E; }
+.gcard-amber  { border-left: 4px solid #E4C98F; }
+.gcard-violet { border-left: 4px solid #2D3B2D; }
+.gcard-cyan   { border-left: 4px solid #9DAA79; }
+.gcard-blue   { border-left: 4px solid #6D7E69; }
 
 /* DETECTION RESULT */
 .result-tag {
@@ -139,22 +163,22 @@ section[data-testid="stSidebar"] {
     text-transform: uppercase;
 }
 .tag-healthy {
-    background: rgba(0, 150, 199, 0.12);
-    color: #0077b6;
-    border: 1px solid rgba(0, 119, 182, 0.3);
+    background: rgba(109, 126, 105, 0.15);
+    color: #2D3B2D;
+    border: 1px solid rgba(109, 126, 105, 0.4);
 }
 .tag-disease {
-    background: rgba(230, 57, 70, 0.1);
-    color: #e63946;
-    border: 1px solid rgba(230, 57, 70, 0.3);
+    background: rgba(139, 46, 46, 0.1);
+    color: #8B2E2E;
+    border: 1px solid rgba(139, 46, 46, 0.3);
 }
 .result-name {
     font-size: 1.6rem;
     font-weight: 700;
     margin: 0.5rem 0 0.2rem;
 }
-.result-meta  { font-size: 0.85rem; color: #4a7fa5; }
-.result-score { font-size: 0.85rem; color: #6b9ab8; margin-top: 0.5rem; }
+.result-meta  { font-size: 0.85rem; color: #2D3B2D; }
+.result-score { font-size: 0.85rem; color: #2D3B2D; margin-top: 0.5rem; }
 
 /* STAT ROW */
 .stat-row {
@@ -166,24 +190,24 @@ section[data-testid="stSidebar"] {
 .stat-box {
     flex: 1;
     min-width: 0;
-    background: rgba(255, 255, 255, 0.6);
-    border: 1px solid rgba(0, 119, 182, 0.1);
+    background: rgba(244, 235, 202, 0.72);
+    border: 1px solid rgba(228, 201, 143, 0.35);
     border-radius: 16px;
     padding: 1.2rem;
     transition: all 0.3s ease;
 }
 .stat-box:hover {
     transform: translateY(-2px);
-    background: rgba(255, 255, 255, 0.85);
-    border-color: rgba(0, 119, 182, 0.2);
+    background: rgba(244, 235, 202, 0.96);
+    border-color: rgba(228, 201, 143, 0.6);
 }
 .stat-label {
     font-size: 0.7rem;
-    color: #4a7fa5;
+    color: #2D3B2D;
     text-transform: uppercase;
     letter-spacing: 1.5px;
     margin: 0 0 0.5rem;
-    font-weight: 500;
+    font-weight: 600;
 }
 .stat-value {
     font-size: 2rem;
@@ -202,23 +226,23 @@ section[data-testid="stSidebar"] {
 .weather-box {
     flex: 1;
     min-width: 0;
-    background: rgba(255, 255, 255, 0.6);
-    border: 1px solid rgba(0, 119, 182, 0.1);
+    background: rgba(244, 235, 202, 0.72);
+    border: 1px solid rgba(228, 201, 143, 0.35);
     border-radius: 16px;
     padding: 1rem;
     text-align: center;
     transition: all 0.2s ease;
 }
 .weather-box:hover {
-    background: rgba(255, 255, 255, 0.85);
+    background: rgba(244, 235, 202, 0.96);
 }
 .weather-label {
     font-size: 0.65rem;
-    color: #4a7fa5;
+    color: #2D3B2D;
     text-transform: uppercase;
     letter-spacing: 1.5px;
     margin: 0 0 0.5rem;
-    font-weight: 500;
+    font-weight: 600;
 }
 .weather-value {
     font-size: 1.4rem;
@@ -234,12 +258,12 @@ section[data-testid="stSidebar"] {
     justify-content: space-between;
     align-items: center;
     padding: 0.7rem 0;
-    border-bottom: 1px solid rgba(0, 119, 182, 0.08);
+    border-bottom: 1px solid rgba(228, 201, 143, 0.3);
     font-size: 0.9rem;
     transition: background 0.2s ease;
 }
 .info-row:hover {
-    background: rgba(0, 119, 182, 0.04);
+    background: rgba(228, 201, 143, 0.15);
     border-radius: 8px;
     padding-left: 8px;
     padding-right: 8px;
@@ -247,8 +271,8 @@ section[data-testid="stSidebar"] {
     margin-right: -8px;
 }
 .info-row:last-child { border-bottom: none; padding-bottom: 0; }
-.info-key { color: #4a7fa5; font-weight: 500; }
-.info-val { font-weight: 600; }
+.info-key { color: #2D3B2D; font-weight: 600; }
+.info-val { font-weight: 700; color: #2D3B2D; }
 
 /* SCHEDULE PILL */
 .sched-pill {
@@ -259,41 +283,41 @@ section[data-testid="stSidebar"] {
     font-weight: 600;
     margin-top: 0.8rem;
 }
-.pill-safe   { background: rgba(0, 150, 199, 0.12); color: #0077b6; border: 1px solid rgba(0, 119, 182, 0.3); }
-.pill-warn   { background: rgba(244, 162, 97, 0.15); color: #e07b39; border: 1px solid rgba(244, 162, 97, 0.3); }
-.pill-danger { background: rgba(230, 57, 70, 0.1); color: #e63946; border: 1px solid rgba(230, 57, 70, 0.3); }
+.pill-safe   { background: rgba(109, 126, 105, 0.15); color: #2D3B2D; border: 1px solid rgba(109, 126, 105, 0.4); }
+.pill-warn   { background: rgba(228, 201, 143, 0.25); color: #5C4A1A; border: 1px solid rgba(228, 201, 143, 0.5); }
+.pill-danger { background: rgba(139, 46, 46, 0.1);   color: #8B2E2E; border: 1px solid rgba(139, 46, 46, 0.3); }
 
 /* COLORS */
-.col-green  { color: #0096c7; }
-.col-red    { color: #e63946; }
-.col-blue   { color: #0077b6; }
-.col-amber  { color: #e07b39; }
-.col-violet { color: #4361ee; }
-.col-cyan   { color: #00b4d8; }
-.col-muted  { color: #0f2d45; }
+.col-green  { color: #6D7E69; }
+.col-red    { color: #8B2E2E; }
+.col-blue   { color: #2D3B2D; }
+.col-amber  { color: #9B7730; }
+.col-violet { color: #2D3B2D; }
+.col-cyan   { color: #6D7E69; }
+.col-muted  { color: #2D3B2D; }
 
 /* UPLOAD PLACEHOLDER */
 .upload-zone {
-    background: rgba(255, 255, 255, 0.5);
-    border: 2px dashed rgba(0, 119, 182, 0.3);
+    background: rgba(244, 235, 202, 0.6);
+    border: 2px dashed rgba(228, 201, 143, 0.5);
     border-radius: 24px;
     padding: 4rem 2rem;
     text-align: center;
     transition: all 0.3s ease;
 }
 .upload-zone:hover {
-    border-color: #0077b6;
-    background: rgba(255, 255, 255, 0.7);
-    box-shadow: 0 0 30px rgba(0, 119, 182, 0.1);
+    border-color: #E4C98F;
+    background: rgba(244, 235, 202, 0.85);
+    box-shadow: 0 0 30px rgba(228, 201, 143, 0.2);
 }
-.upload-title { font-size: 1.1rem; font-weight: 600; color: #0f2d45; margin: 0 0 0.5rem; }
-.upload-sub   { font-size: 0.8rem; color: #4a7fa5; letter-spacing: 1px; }
+.upload-title { font-size: 1.1rem; font-weight: 600; color: #2D3B2D; margin: 0 0 0.5rem; }
+.upload-sub   { font-size: 0.8rem; color: #6D7E69; letter-spacing: 1px; font-weight: 600; }
 
 /* HOW IT WORKS */
 .steps-list { display: flex; flex-direction: column; gap: 12px; margin-top: 1rem; }
 .step-card {
-    background: rgba(255, 255, 255, 0.6);
-    border: 1px solid rgba(0, 119, 182, 0.1);
+    background: rgba(244, 235, 202, 0.65);
+    border: 1px solid rgba(228, 201, 143, 0.3);
     border-radius: 16px;
     padding: 1rem 1.2rem;
     display: flex;
@@ -303,70 +327,70 @@ section[data-testid="stSidebar"] {
 }
 .step-card:hover {
     transform: translateX(8px);
-    background: rgba(255, 255, 255, 0.85);
-    border-color: rgba(0, 119, 182, 0.3);
+    background: rgba(244, 235, 202, 0.92);
+    border-color: rgba(228, 201, 143, 0.6);
 }
 .step-num {
     width: 42px;
     height: 42px;
     min-width: 42px;
-    background: rgba(0, 119, 182, 0.1);
+    background: rgba(228, 201, 143, 0.35);
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 0.95rem;
     font-weight: 700;
-    color: #0077b6;
+    color: #2D3B2D;
     transition: all 0.3s ease;
 }
-.step-card:hover .step-num { 
-    background: #0077b6; 
-    color: #ffffff; 
-    box-shadow: 0 4px 12px rgba(0, 119, 182, 0.3);
+.step-card:hover .step-num {
+    background: #E4C98F;
+    color: #2D3B2D;
+    box-shadow: 0 4px 12px rgba(228, 201, 143, 0.4);
 }
-.step-name { font-size: 0.95rem; font-weight: 600; color: #0f2d45; margin: 0; }
-.step-desc { font-size: 0.8rem; color: #4a7fa5; margin: 0.2rem 0 0; }
+.step-name { font-size: 0.95rem; font-weight: 600; color: #2D3B2D; margin: 0; }
+.step-desc { font-size: 0.8rem; color: #2D3B2D; margin: 0.2rem 0 0; font-weight: 500; }
 
 /* STATUS DOT */
 .status-dot {
     width: 8px;
     height: 8px;
-    background: #0096c7;
+    background: #9DAA79;
     border-radius: 50%;
     display: inline-block;
     margin-right: 8px;
-    box-shadow: 0 0 10px rgba(0, 150, 199, 0.5);
+    box-shadow: 0 0 10px rgba(157, 170, 121, 0.6);
     animation: pulse 2s infinite;
 }
 
 @keyframes pulse {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 150, 199, 0.7); }
-    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(0, 150, 199, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 150, 199, 0); }
+    0%   { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(157, 170, 121, 0.7); }
+    70%  { transform: scale(1);    box-shadow: 0 0 0 6px rgba(157, 170, 121, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(157, 170, 121, 0); }
 }
 
 /* STREAMLIT OVERRIDES */
 [data-testid="stFileUploader"] > div:first-child {
-    background: rgba(255, 255, 255, 0.5) !important;
-    border: 2px dashed rgba(0, 119, 182, 0.4) !important;
+    background: rgba(244, 235, 202, 0.55) !important;
+    border: 2px dashed rgba(228, 201, 143, 0.5) !important;
     border-radius: 20px !important;
 }
 [data-testid="stFileUploader"] > div:first-child:hover {
-    background: rgba(255, 255, 255, 0.75) !important;
-    border-color: #0077b6 !important;
-    box-shadow: 0 0 25px rgba(0, 119, 182, 0.15) !important;
+    background: rgba(244, 235, 202, 0.85) !important;
+    border-color: #E4C98F !important;
+    box-shadow: 0 0 25px rgba(228, 201, 143, 0.25) !important;
 }
 [data-testid="stFileUploader"] label {
-    color: #0f2d45 !important;
+    color: #2D3B2D !important;
     font-weight: 600 !important;
     font-size: 0.9rem !important;
 }
 [data-testid="stFileUploader"] button,
 [data-testid="stFileUploaderDropzone"] button {
-    background: rgba(0, 119, 182, 0.08) !important;
-    color: #0077b6 !important;
-    border: 1px solid rgba(0, 119, 182, 0.3) !important;
+    background: rgba(228, 201, 143, 0.18) !important;
+    color: #2D3B2D !important;
+    border: 1px solid rgba(228, 201, 143, 0.55) !important;
     border-radius: 10px !important;
     font-weight: 600 !important;
     font-size: 0.85rem !important;
@@ -375,38 +399,38 @@ section[data-testid="stSidebar"] {
 }
 [data-testid="stFileUploader"] button:hover,
 [data-testid="stFileUploaderDropzone"] button:hover {
-    background: #0077b6 !important;
-    color: #ffffff !important;
-    box-shadow: 0 4px 14px rgba(0, 119, 182, 0.3) !important;
+    background: #E4C98F !important;
+    color: #2D3B2D !important;
+    box-shadow: 0 4px 14px rgba(228, 201, 143, 0.4) !important;
     transform: translateY(-2px) !important;
 }
 div[data-testid="stNumberInput"] input {
-    background: rgba(255, 255, 255, 0.7) !important;
-    border: 1px solid rgba(0, 119, 182, 0.2) !important;
-    color: #0f2d45 !important;
+    background: rgba(244, 235, 202, 0.85) !important;
+    border: 1px solid rgba(228, 201, 143, 0.45) !important;
+    color: #2D3B2D !important;
     border-radius: 12px !important;
     font-family: 'Outfit', sans-serif !important;
     transition: all 0.3s ease !important;
 }
 div[data-testid="stNumberInput"] input:focus {
-    border-color: #0077b6 !important;
-    box-shadow: 0 0 0 2px rgba(0, 119, 182, 0.15) !important;
+    border-color: #E4C98F !important;
+    box-shadow: 0 0 0 2px rgba(228, 201, 143, 0.25) !important;
 }
 div[data-testid="stSelectbox"] > div > div {
-    background: rgba(255, 255, 255, 0.7) !important;
-    border: 1px solid rgba(0, 119, 182, 0.2) !important;
-    color: #0f2d45 !important;
+    background: rgba(244, 235, 202, 0.85) !important;
+    border: 1px solid rgba(228, 201, 143, 0.4) !important;
+    color: #2D3B2D !important;
     border-radius: 12px !important;
     transition: all 0.3s ease !important;
 }
 div[data-testid="stSelectbox"] > div > div:hover {
-    border-color: #0077b6 !important;
-    background: rgba(255, 255, 255, 0.9) !important;
+    border-color: #E4C98F !important;
+    background: rgba(244, 235, 202, 0.98) !important;
 }
 .stButton > button {
-    background: linear-gradient(135deg, rgba(0, 119, 182, 0.08), rgba(0, 180, 216, 0.08)) !important;
-    color: #0f2d45 !important;
-    border: 1px solid rgba(0, 119, 182, 0.2) !important;
+    background: linear-gradient(135deg, #6D7E69, #9DAA79) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(109, 126, 105, 0.4) !important;
     border-radius: 12px !important;
     padding: 0.7rem 2rem !important;
     font-weight: 600 !important;
@@ -415,26 +439,26 @@ div[data-testid="stSelectbox"] > div > div:hover {
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 .stButton > button:hover {
-    background: linear-gradient(135deg, #0077b6, #00b4d8) !important;
-    color: #ffffff !important;
+    background: linear-gradient(135deg, #2D3B2D, #6D7E69) !important;
+    color: #FFFFFF !important;
     border-color: transparent !important;
     transform: translateY(-2px) !important;
-    box-shadow: 0 10px 20px -5px rgba(0, 119, 182, 0.35) !important;
+    box-shadow: 0 10px 20px -5px rgba(45, 59, 45, 0.35) !important;
 }
 [data-testid="stImage"] img {
     border-radius: 20px !important;
-    border: 1px solid rgba(0, 119, 182, 0.15) !important;
+    border: 1px solid rgba(228, 201, 143, 0.3) !important;
     display: block !important;
     margin: 0 auto !important;
     max-height: 400px !important;
     object-fit: contain !important;
-    box-shadow: 0 10px 25px -5px rgba(0, 100, 160, 0.15) !important;
+    box-shadow: 0 10px 25px -5px rgba(45, 59, 45, 0.15) !important;
 }
-div[data-testid="stMarkdownContainer"] p { color: #4a7fa5; }
+div[data-testid="stMarkdownContainer"] p { color: #2D3B2D; }
 label,
 .stNumberInput label,
 .stSelectbox label {
-    color: #4a7fa5 !important;
+    color: #2D3B2D !important;
     font-size: 0.75rem !important;
     font-weight: 600 !important;
     text-transform: uppercase !important;
@@ -446,32 +470,71 @@ label,
     unsafe_allow_html=True,
 )
 
+# ══════════════════════════════════════════════════════════════════════════════
+# PERSISTENT SPRAY SCHEDULE NOTIFICATION
+# ── On first load each session: read ALL reminders from CSV once.
+# ── Show a native st.toast() that auto-dismisses after ~5 s.
+# ── Full reminder list is shown in the sidebar Notifications section.
+# ══════════════════════════════════════════════════════════════════════════════
+
+if "spray_notification_checked" not in st.session_state:
+    st.session_state["spray_notification_checked"] = False
+if "spray_toast_shown" not in st.session_state:
+    st.session_state["spray_toast_shown"] = False
+
+# One-time load per browser session
+if not st.session_state["spray_notification_checked"]:
+    st.session_state["spray_notification_checked"] = True
+    st.session_state["_all_reminders"] = get_all_reminders()
+    st.session_state["_pending_reminder"] = get_pending_reminder()
+
+_all_reminders = st.session_state.get("_all_reminders", get_all_reminders())
+_reminder      = st.session_state.get("_pending_reminder")
+
+# Toast — fires once per session only for today/upcoming reminders
+_visible_for_toast = (
+    _all_reminders["today_count"] + _all_reminders["upcoming_count"] > 0
+)
+if _visible_for_toast and not st.session_state["spray_toast_shown"]:
+    st.session_state["spray_toast_shown"] = True
+    if _all_reminders["today_count"] > 0:
+        _toast_msg = "🔔  Spray Reminder — Due Today!"
+    else:
+        _toast_msg = "🔔  Upcoming Spray Reminder"
+    st.toast(_toast_msg, icon=None)
+
+# ══════════════════════════════════════════════════════════════════════════════
+# END NOTIFICATION BLOCK
+# ══════════════════════════════════════════════════════════════════════════════
+
 # ── SIDEBAR ────────────────────────────────────────────────────────────────────
 with st.sidebar:
+    # ── Branding ─────────────────────────────────────────────────────────────
     st.markdown(
         """
     <div style='padding:1.4rem 0.5rem 0.8rem; text-align:center;'>
-        <div style='font-size:1.1rem; font-weight:700; color:#0f2d45; letter-spacing:-0.3px;'>Plant Disease Detector</div>
-        <div style='font-size:0.62rem; color:#6b9ab8; letter-spacing:2.5px; text-transform:uppercase; margin-top:0.3rem;'>Plant Health System</div>
+        <div style='font-size:1.1rem; font-weight:700; color:#FFFFFF; letter-spacing:-0.3px;'>Plant Disease Detector</div>
+        <div style='font-size:0.62rem; color:#E4C98F; letter-spacing:2.5px; text-transform:uppercase; margin-top:0.3rem;'>Plant Health System</div>
     </div>
-    <div style='background:rgba(0,119,182,0.08); border-radius:10px; padding:0.75rem 1rem; margin:0.5rem 0 1rem; border:1px solid rgba(0,119,182,0.2);'>
-        <div style='font-size:0.7rem; font-weight:600; color:#0077b6; margin-bottom:0.3rem;'>System Status</div>
-        <div style='font-size:0.7rem; color:#0096c7; display:flex; align-items:center; gap:6px;'>
+    <div style='background:rgba(228,201,143,0.25); border-radius:10px; padding:0.75rem 1rem; margin:0.5rem 0 1rem; border:1px solid rgba(228,201,143,0.45);'>
+        <div style='font-size:0.7rem; font-weight:600; color:#FFFFFF; margin-bottom:0.3rem;'>System Status</div>
+        <div style='font-size:0.7rem; color:#E4C98F; display:flex; align-items:center; gap:6px;'>
             <span class='status-dot'></span>
             AI Model Ready
         </div>
     </div>
-    <hr style='border:none; border-top:1px solid rgba(0,119,182,0.12); margin:0 0 1rem;'>
+    <hr style='border:none; border-top:1px solid rgba(228,201,143,0.4); margin:0 0 1rem;'>
     """,
         unsafe_allow_html=True,
     )
 
     language = st.selectbox("Language", ["English", "Hindi", "Marathi"])
 
+    # ── How to Use ────────────────────────────────────────────────────────────
     st.markdown(
         """
-    <hr style='border:none; border-top:1px solid rgba(0,119,182,0.12); margin:1rem 0;'>
-    <div style='font-size:0.62rem; color:#6b9ab8; letter-spacing:2.5px; text-transform:uppercase; margin-bottom:0.8rem;'>How to Use</div>
+    <hr style='border:none; border-top:1px solid rgba(228,201,143,0.4); margin:1rem 0;'>
+    <div style='font-size:0.62rem; color:#FFFFFF; letter-spacing:2.5px; text-transform:uppercase; margin-bottom:0.8rem;'>How to Use</div>
     """,
         unsafe_allow_html=True,
     )
@@ -486,9 +549,9 @@ with st.sidebar:
             f"""
         <div style='display:flex; align-items:center; gap:10px; padding:0.55rem 0.7rem;
                     border-radius:9px; margin-bottom:0.3rem;'>
-            <span style='font-size:0.68rem; font-weight:700; color:#0077b6; min-width:22px;'>{num}</span>
-            <span style='font-size:0.82rem; color:#4a7fa5;'>
-                <strong style='color:#0f2d45; display:block; font-size:0.85rem;'>{title}</strong>
+            <span style='font-size:0.68rem; font-weight:700; color:#E4C98F; min-width:22px;'>{num}</span>
+            <span style='font-size:0.82rem; color:#E4C98F;'>
+                <strong style='color:#FFFFFF; display:block; font-size:0.85rem;'>{title}</strong>
                 {desc}
             </span>
         </div>
@@ -498,10 +561,10 @@ with st.sidebar:
 
     st.markdown(
         """
-    <hr style='border:none; border-top:1px solid rgba(0,119,182,0.12); margin:1rem 0;'>
-    <div style='background:rgba(0,119,182,0.07); border-radius:10px; padding:0.9rem 1rem; border:1px solid rgba(0,119,182,0.15);'>
-        <div style='font-size:0.68rem; color:#0077b6; font-weight:600; margin-bottom:0.4rem; text-transform:uppercase; letter-spacing:1px;'>Pro Tip</div>
-        <div style='font-size:0.72rem; color:#4a7fa5; line-height:1.65;'>
+    <hr style='border:none; border-top:1px solid rgba(228,201,143,0.4); margin:1rem 0;'>
+    <div style='background:rgba(228,201,143,0.25); border-radius:10px; padding:0.9rem 1rem; border:1px solid rgba(228,201,143,0.45);'>
+        <div style='font-size:0.68rem; color:#FFFFFF; font-weight:600; margin-bottom:0.4rem; text-transform:uppercase; letter-spacing:1px;'>Pro Tip</div>
+        <div style='font-size:0.72rem; color:#E4C98F; line-height:1.65;'>
             Use well-lit photos for more accurate disease detection. Focus on affected leaf areas.
         </div>
     </div>
@@ -542,7 +605,7 @@ if uploaded_file:
     st.image(image, use_container_width=False, width=max_w)
 
     img = np.array(image)
-    disease, Detection_score = predict_disease(img)
+    disease, Detection_score, _probs = predict_disease_full(img)
 
     if "___" in disease:
         plant, disease_name = disease.split("___")
@@ -565,7 +628,7 @@ if uploaded_file:
     )
     tag_cls = "tag-healthy" if is_healthy else "tag-disease"
     tag_txt = "Healthy Plant" if is_healthy else "Disease Detected"
-    name_col = "#0077b6" if is_healthy else "#e63946"
+    name_col = "#6D7E69" if is_healthy else "#8B2E2E"
     card_acc = "gcard-green" if is_healthy else "gcard-red"
 
     st.markdown(
@@ -574,11 +637,380 @@ if uploaded_file:
         <span class='result-tag {tag_cls}'>{tag_txt}</span>
         <div class='result-name' style='color:{name_col};'>{disease_name}</div>
         <div class='result-meta'>Plant &nbsp;&middot;&nbsp; {plant}</div>
-        <div class='result-score'>Detection_score &nbsp;<strong style='color:#1a4a6b;'>{Detection_score * 100:.1f}%</strong></div>
+        <div class='result-score'>Detection_score &nbsp;<strong style='color:#2D3B2D;'>{Detection_score * 100:.1f}%</strong></div>
     </div>
     """,
         unsafe_allow_html=True,
     )
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # PREDICTION CONFIDENCE & UNCERTAINTY ANALYSIS (REDESIGNED)
+    # ══════════════════════════════════════════════════════════════════════════
+    st.markdown(
+        """
+<div style='background: linear-gradient(135deg, #263D2B 0%, #3A5A3E 100%); 
+            padding: 1.2rem 1.5rem; border-radius: 12px; margin-bottom: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);'>
+    <div style='font-size: 1.1rem; font-weight: 700; color: #F4EBCA; 
+                letter-spacing: 0.5px; margin-bottom: 0.3rem;'>
+        📊 Prediction Confidence & Uncertainty Analysis
+    </div>
+    <div style='font-size: 0.75rem; color: #E4C98F; line-height: 1.4;'>
+        Quantitative assessment of model predictions using softmax probabilities and Shannon entropy
+    </div>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+    # Run analysis only if we have valid probabilities
+    _analysis = analyse_prediction(_probs) if _probs is not None else analyse_prediction(None)
+
+    _conf    = _analysis["confidence"]
+    _entropy = _analysis["entropy"]
+    _top_k   = _analysis["top_k"]
+    _rel     = _analysis["reliability"]
+
+    # ── A. Top-3 Disease Probability Distribution ──────────────────────────────
+    st.markdown(
+        """
+<div style='font-size: 0.85rem; font-weight: 600; color: #263D2B; 
+            margin-bottom: 0.8rem; padding-bottom: 0.4rem; 
+            border-bottom: 2px solid #E4C98F;'>
+    A. Top-3 Disease Probability Distribution
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+    if _analysis["valid"] and _top_k:
+        # Calculate top-3 total and remaining probability
+        _top3_total = sum(d["percentage"] for d in _top_k)
+        _remaining = 100.0 - _top3_total
+        
+        # Start card container
+        st.markdown(
+            """
+<div style='background: #F4EBCA; padding: 1.2rem 1.4rem; border-radius: 10px; 
+            border-left: 4px solid #E4C98F; margin-bottom: 0.8rem;'>
+""",
+            unsafe_allow_html=True,
+        )
+        
+        # Create horizontal progress bars for each disease
+        for _i, _d in enumerate(_top_k):
+            _disease_name = _d["label"]
+            _percentage = _d["percentage"]
+            
+            # Add spacing between bars (except before first)
+            _margin_top = "1.2rem" if _i > 0 else "0"
+            
+            st.markdown(
+                f"""
+<div style='margin-top: {_margin_top};'>
+    <div style='display: flex; justify-content: space-between; align-items: center; 
+                margin-bottom: 0.4rem;'>
+        <span style='font-size: 0.85rem; font-weight: 600; color: #263D2B;'>
+            {_disease_name}
+        </span>
+        <span style='font-size: 0.85rem; font-weight: 700; color: #263D2B;'>
+            {_percentage:.2f}%
+        </span>
+    </div>
+    <div style='background: #E4C98F; height: 24px; border-radius: 12px; 
+                overflow: hidden; position: relative;'>
+        <div style='background: #6D7E69; height: 100%; width: {_percentage:.2f}%; 
+                    border-radius: 12px; transition: width 0.3s ease;'>
+        </div>
+    </div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+        
+        # Add probability distribution summary
+        st.markdown(
+            f"""
+<div style='margin-top: 1rem; padding-top: 0.8rem; 
+            border-top: 1px solid rgba(228, 201, 143, 0.5);'>
+    <div style='font-size: 0.75rem; color: #6D7E69; line-height: 1.5; text-align: center;'>
+        Top-3 probabilities total <strong style='color: #263D2B;'>{_top3_total:.2f}%</strong>; 
+        remaining classes account for <strong style='color: #263D2B;'>{_remaining:.2f}%</strong>.
+    </div>
+</div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            """
+<div style='background: #F4EBCA; padding: 1rem; border-radius: 10px; 
+            border-left: 4px solid #8B2E2E; margin-bottom: 0.8rem;'>
+    <div style='font-size: 0.82rem; color: #8B2E2E;'>
+        ⚠️ Probability distribution unavailable
+    </div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+    # ── B. Prediction Confidence Assessment ───────────────────────────────────
+    st.markdown(
+        """
+<div style='font-size: 0.85rem; font-weight: 600; color: #263D2B; 
+            margin: 1.2rem 0 0.8rem 0; padding-bottom: 0.4rem; 
+            border-bottom: 2px solid #E4C98F;'>
+    B. Prediction Confidence Assessment
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+    _conf_color = (
+        "#6D7E69" if _conf["level"] == "High"
+        else "#9B7730" if _conf["level"] == "Moderate"
+        else "#8B2E2E"
+    )
+    _conf_bg = (
+        "#F4EBCA" if _conf["level"] == "High"
+        else "#FFF8E7" if _conf["level"] == "Moderate"
+        else "#FFE8E8"
+    )
+    _conf_border = (
+        "#9DAA79" if _conf["level"] == "High"
+        else "#E4C98F" if _conf["level"] == "Moderate"
+        else "#D89A9A"
+    )
+
+    st.markdown(
+        f"""
+<div style='background: {_conf_bg}; padding: 1.1rem; border-radius: 10px; 
+            border-left: 4px solid {_conf_border}; margin-bottom: 0.8rem;'>
+    <div style='display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-bottom: 0.9rem;'>
+        <div style='background: rgba(255, 255, 255, 0.5); padding: 0.75rem; border-radius: 8px;'>
+            <div style='font-size: 0.72rem; color: #6D7E69; font-weight: 600; 
+                        text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.3rem;'>
+                Predicted Disease
+            </div>
+            <div style='font-size: 0.88rem; font-weight: 700; color: {_conf_color};'>
+                {disease_name}
+            </div>
+        </div>
+        <div style='background: rgba(255, 255, 255, 0.5); padding: 0.75rem; border-radius: 8px;'>
+            <div style='font-size: 0.72rem; color: #6D7E69; font-weight: 600; 
+                        text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.3rem;'>
+                Confidence Level
+            </div>
+            <div style='font-size: 0.88rem; font-weight: 700; color: {_conf_color};'>
+                {_conf["level"]} ({_conf["percentage"]:.1f}%)
+            </div>
+        </div>
+    </div>
+    <div style='font-size: 0.8rem; color: #263D2B; line-height: 1.6; 
+                padding: 0.7rem 0.85rem; background: rgba(228, 201, 143, 0.2); 
+                border-radius: 8px; border-left: 3px solid #E4C98F;'>
+        <strong>Interpretation:</strong> {_conf["message"]}
+    </div>
+    <div style='font-size: 0.7rem; color: #6D7E69; margin-top: 0.6rem; font-style: italic;'>
+        Confidence threshold: High ≥80% · Moderate 60-80% · Low &lt;60%
+    </div>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+    # ── C. Entropy-Based Prediction Uncertainty ───────────────────────────────
+    st.markdown(
+        """
+<div style='font-size: 0.85rem; font-weight: 600; color: #263D2B; 
+            margin: 1.2rem 0 0.8rem 0; padding-bottom: 0.4rem; 
+            border-bottom: 2px solid #E4C98F;'>
+    C. Entropy-Based Prediction Uncertainty
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+    _ent_color = (
+        "#6D7E69" if _entropy.get("uncertainty_level") == "Low"
+        else "#9B7730" if _entropy.get("uncertainty_level") == "Moderate"
+        else "#8B2E2E"
+    )
+    _ent_bg = (
+        "#F4EBCA" if _entropy.get("uncertainty_level") == "Low"
+        else "#FFF8E7" if _entropy.get("uncertainty_level") == "Moderate"
+        else "#FFE8E8"
+    )
+    _ent_border = (
+        "#9DAA79" if _entropy.get("uncertainty_level") == "Low"
+        else "#E4C98F" if _entropy.get("uncertainty_level") == "Moderate"
+        else "#D89A9A"
+    )
+
+    if _analysis["valid"] and _entropy.get("entropy") is not None:
+        # Create 4 metric cards in a 2x2 grid
+        st.markdown(
+            f"""
+<div style='background: {_ent_bg}; padding: 1.1rem; border-radius: 10px; 
+            border-left: 4px solid {_ent_border}; margin-bottom: 0.8rem;'>
+    <div style='display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin-bottom: 0.9rem;'>
+        <div style='background: rgba(255, 255, 255, 0.6); padding: 0.7rem; border-radius: 8px; 
+                    border: 1px solid rgba(228, 201, 143, 0.3);'>
+            <div style='font-size: 0.7rem; color: #6D7E69; font-weight: 600; 
+                        text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.25rem;'>
+                Shannon Entropy
+            </div>
+            <div style='font-size: 1.05rem; font-weight: 700; color: {_ent_color};'>
+                {_entropy["entropy"]:.4f} <span style='font-size: 0.75rem; font-weight: 500;'>nats</span>
+            </div>
+            <div style='font-size: 0.68rem; color: #6D7E69; margin-top: 0.2rem;'>
+                H(P) = −Σ P(i) × log(P(i))
+            </div>
+        </div>
+        <div style='background: rgba(255, 255, 255, 0.6); padding: 0.7rem; border-radius: 8px; 
+                    border: 1px solid rgba(228, 201, 143, 0.3);'>
+            <div style='font-size: 0.7rem; color: #6D7E69; font-weight: 600; 
+                        text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.25rem;'>
+                Normalised Entropy
+            </div>
+            <div style='font-size: 1.05rem; font-weight: 700; color: {_ent_color};'>
+                {_entropy["normalised_entropy"]:.4f}
+            </div>
+            <div style='font-size: 0.68rem; color: #6D7E69; margin-top: 0.2rem;'>
+                H&#8345; = H(P) / log(N)
+            </div>
+        </div>
+        <div style='background: rgba(255, 255, 255, 0.6); padding: 0.7rem; border-radius: 8px; 
+                    border: 1px solid rgba(228, 201, 143, 0.3);'>
+            <div style='font-size: 0.7rem; color: #6D7E69; font-weight: 600; 
+                        text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.25rem;'>
+                Uncertainty %
+            </div>
+            <div style='font-size: 1.05rem; font-weight: 700; color: {_ent_color};'>
+                {_entropy["uncertainty_pct"]:.2f}%
+            </div>
+            <div style='font-size: 0.68rem; color: #6D7E69; margin-top: 0.2rem;'>
+                Scale: 0% (certain) to 100% (uncertain)
+            </div>
+        </div>
+        <div style='background: rgba(255, 255, 255, 0.6); padding: 0.7rem; border-radius: 8px; 
+                    border: 1px solid rgba(228, 201, 143, 0.3);'>
+            <div style='font-size: 0.7rem; color: #6D7E69; font-weight: 600; 
+                        text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.25rem;'>
+                Uncertainty Level
+            </div>
+            <div style='font-size: 1.05rem; font-weight: 700; color: {_ent_color};'>
+                {_entropy["uncertainty_level"]}
+            </div>
+            <div style='font-size: 0.68rem; color: #6D7E69; margin-top: 0.2rem;'>
+                N = {_entropy["n_classes"]} disease classes
+            </div>
+        </div>
+    </div>
+    <div style='font-size: 0.72rem; color: #263D2B; line-height: 1.5; 
+                padding: 0.65rem 0.8rem; background: rgba(157, 170, 121, 0.15); 
+                border-radius: 8px; border-left: 3px solid #9DAA79;'>
+        <strong>📐 Mathematical Framework:</strong> Shannon entropy quantifies prediction uncertainty. 
+        Low entropy (≤30%) indicates confident, peaked distribution; high entropy (&gt;60%) suggests 
+        diffuse, uncertain distribution across multiple classes.
+    </div>
+    <div style='font-size: 0.68rem; color: #6D7E69; margin-top: 0.55rem; font-style: italic;'>
+        Uncertainty threshold: Low ≤30% · Moderate 30-60% · High &gt;60%
+    </div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            f"""
+<div style='background: #FFE8E8; padding: 1rem; border-radius: 10px; 
+            border-left: 4px solid #8B2E2E; margin-bottom: 0.8rem;'>
+    <div style='font-size: 0.82rem; color: #8B2E2E; font-weight: 600;'>
+        ⚠️ Entropy-based uncertainty analysis unavailable
+    </div>
+    <div style='font-size: 0.75rem; color: #6D7E69; margin-top: 0.4rem;'>
+        Probability distribution could not be extracted from this prediction.
+    </div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+    # ── D. Prediction Interpretation ──────────────────────────────────────────
+    st.markdown(
+        """
+<div style='font-size: 0.85rem; font-weight: 600; color: #263D2B; 
+            margin: 1.2rem 0 0.8rem 0; padding-bottom: 0.4rem; 
+            border-bottom: 2px solid #E4C98F;'>
+    D. Prediction Interpretation
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+    _sum_icon = (
+        "✅" if _rel["color_hint"] == "green"
+        else "⚠️" if _rel["color_hint"] == "amber"
+        else "❌"
+    )
+    _sum_color = (
+        "#6D7E69" if _rel["color_hint"] == "green"
+        else "#9B7730" if _rel["color_hint"] == "amber"
+        else "#8B2E2E"
+    )
+    _sum_bg = (
+        "#F4EBCA" if _rel["color_hint"] == "green"
+        else "#FFF8E7" if _rel["color_hint"] == "amber"
+        else "#FFE8E8"
+    )
+    _sum_border = (
+        "#9DAA79" if _rel["color_hint"] == "green"
+        else "#E4C98F" if _rel["color_hint"] == "amber"
+        else "#D89A9A"
+    )
+
+    st.markdown(
+        f"""
+<div style='background: {_sum_bg}; padding: 1.2rem; border-radius: 10px; 
+            border-left: 4px solid {_sum_border}; margin-bottom: 1rem;'>
+    <div style='display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem;'>
+        <span style='font-size: 1.5rem;'>{_sum_icon}</span>
+        <div style='font-size: 1rem; font-weight: 700; color: {_sum_color};'>
+            {_rel["summary_text"]}
+        </div>
+    </div>
+    <div style='font-size: 0.82rem; color: #263D2B; line-height: 1.65; 
+                padding: 0.75rem 0.9rem; background: rgba(228, 201, 143, 0.25); 
+                border-radius: 8px; margin-bottom: 0.8rem;'>
+        <strong>Clinical Guidance:</strong> {_conf["guidance"]}
+    </div>
+    <div style='font-size: 0.72rem; color: #263D2B; line-height: 1.5; 
+                padding: 0.65rem 0.8rem; background: rgba(139, 46, 46, 0.08); 
+                border-radius: 8px; border-left: 3px solid #8B2E2E;'>
+        <strong>⚠️ Academic Disclaimer:</strong> These confidence and uncertainty metrics reflect 
+        the model's internal softmax probability distribution and are <strong>not scientifically 
+        calibrated probabilities</strong> or diagnostic certainties. They provide relative confidence 
+        indicators for decision support only. Always cross-verify predictions with expert agronomic 
+        assessment, field observations, and laboratory diagnostics before treatment decisions.
+    </div>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+    # ── Low-confidence user warning ───────────────────────────────────────────
+    if _conf["is_low_confidence"]:
+        st.warning(
+            "⚠️  **Low Model Confidence Detected** — The model could not confidently identify "
+            "the disease. Please upload a clearer, well-lit photograph of the affected leaf area, "
+            "ensuring the disease symptoms are clearly visible and in focus."
+        )
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # END OF NEW SECTION
+    # ══════════════════════════════════════════════════════════════════════════
 
     # Crop Health
     st.markdown(
@@ -688,8 +1120,8 @@ if uploaded_file:
     )
     st.markdown(
         f"""
-    <div class='gcard gcard-amber'>
-        <div style='font-size:0.86rem; color:#4a7fa5; line-height:1.75;'>
+    <div class='gcard gcard-green'>
+        <div style='font-size:0.86rem; color:#2D3B2D; line-height:1.75;'>
             {pesticide_safety(pesticide)}
         </div>
     </div>
@@ -744,8 +1176,8 @@ if uploaded_file:
     st.markdown(
         f"""
     <div class='gcard {advice_acc}'>
-        <div style='font-size:0.88rem; color:#0f2d45; line-height:1.6;'>
-            <span style='font-weight:700; color:#1a4a6b;'>Spray Advice: </span>{advice}
+        <div style='font-size:0.88rem; color:#2D3B2D; line-height:1.6;'>
+            <span style='font-weight:700; color:#2D3B2D;'>Spray Advice: </span>{advice}
         </div>
     </div>
     """,
